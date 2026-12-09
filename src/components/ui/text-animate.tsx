@@ -302,6 +302,19 @@ const defaultItemAnimationVariants: Record<
   },
 }
 
+// motion.create() returns a new component type each call. Calling it during
+// render would remount the element (and restart its animation) on every
+// re-render, so cache one motion component per element type.
+const motionComponentCache = new Map<ElementType, ElementType>()
+const getMotionComponent = (component: ElementType): ElementType => {
+  let cached = motionComponentCache.get(component)
+  if (!cached) {
+    cached = motion.create(component) as ElementType
+    motionComponentCache.set(component, cached)
+  }
+  return cached
+}
+
 const TextAnimateBase = ({
   children,
   delay = 0,
@@ -317,7 +330,7 @@ const TextAnimateBase = ({
   accessible = true,
   ...props
 }: TextAnimateProps) => {
-  const MotionComponent = motion.create(Component)
+  const MotionComponent = getMotionComponent(Component)
 
   let segments: string[] = []
   switch (by) {

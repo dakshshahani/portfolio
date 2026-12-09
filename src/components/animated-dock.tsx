@@ -7,7 +7,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import Link from "next/link"
 import { Briefcase, FolderKanban, Home, Mail, User } from "lucide-react"
 import { useWebHaptics } from "web-haptics/react"
-import { motion, useScroll, useTransform } from "motion/react"
+import { motion } from "motion/react"
 
 const navItems = [
   { href: "#home", icon: Home, label: "Home" },
@@ -19,7 +19,7 @@ const navItems = [
 
 export function DockDemo() {
   const { trigger } = useWebHaptics()
-  const [footerDistance, setFooterDistance] = useState<number>(Infinity)
+  const [dockOpacity, setDockOpacity] = useState(1)
 
   const triggerNavHaptic = () => {
     if (typeof window === "undefined" || !window.matchMedia("(pointer: coarse)").matches) {
@@ -29,25 +29,32 @@ export function DockDemo() {
     trigger([{ duration: 25 }], { intensity: 0.7 })
   }
 
-  // Calculate footer distance and adjust opacity
+  // Fade the dock out as the footer approaches. Reads layout at most once per
+  // frame, and only re-renders when the clamped opacity actually changes
+  // (it stays at 1 for most of the page).
   useEffect(() => {
-    const handleScroll = () => {
+    let rafId = 0
+    const update = () => {
+      rafId = 0
       const footer = document.querySelector("footer")
       if (footer) {
         const footerTop = footer.getBoundingClientRect().top
         const viewportHeight = window.innerHeight
         const distanceToFooter = footerTop - viewportHeight
-        setFooterDistance(distanceToFooter)
+        setDockOpacity(Math.max(0, Math.min(1, distanceToFooter / 200)))
       }
     }
+    const handleScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update)
+    }
 
-    window.addEventListener("scroll", handleScroll)
-    handleScroll() // Initial calculation
-    return () => window.removeEventListener("scroll", handleScroll)
+    window.addEventListener("scroll", handleScroll, { passive: true })
+    update() // Initial calculation
+    return () => {
+      window.removeEventListener("scroll", handleScroll)
+      if (rafId) cancelAnimationFrame(rafId)
+    }
   }, [])
-
-  // Calculate fade opacity based on distance to footer
-  const dockOpacity = Math.max(0, Math.min(1, footerDistance / 200))
 
   return (
     <motion.div 

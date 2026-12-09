@@ -1,15 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist } from "next/font/google";
 import "./globals.css";
 import { DesktopCursor } from "@/components/desktop-cursor";
 
 const geistSans = Geist({
     variable: "--font-geist-sans",
-    subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-    variable: "--font-geist-mono",
     subsets: ["latin"],
 });
 
@@ -24,7 +19,7 @@ export default function RootLayout({
     return (
         <html lang="en" className="h-full bg-background">
         <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased h-full bg-background`}
+        className={`${geistSans.variable} antialiased h-full bg-background`}
         >
         <DesktopCursor />
         <main className="min-h-screen bg-background">{children}</main>

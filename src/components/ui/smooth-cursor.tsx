@@ -90,7 +90,6 @@ export function SmoothCursor({
     restDelta: 0.001,
   },
 }: SmoothCursorProps) {
-  const [isMoving, setIsMoving] = useState(false)
   const [hasPosition, setHasPosition] = useState(false)
   const lastMousePos = useRef<Position>({ x: 0, y: 0 })
   const velocity = useRef<Position>({ x: 0, y: 0 })
@@ -113,6 +112,8 @@ export function SmoothCursor({
   })
 
   useEffect(() => {
+    const pendingTimeouts = new Set<ReturnType<typeof setTimeout>>()
+
     const updateVelocity = (currentPos: Position) => {
       const currentTime = Date.now()
       const deltaTime = currentTime - lastUpdateTime.current
@@ -162,14 +163,12 @@ export function SmoothCursor({
         previousAngle.current = currentAngle
 
         scale.set(0.95)
-        setIsMoving(true)
 
         const timeout = setTimeout(() => {
+          pendingTimeouts.delete(timeout)
           scale.set(1)
-          setIsMoving(false)
         }, 150)
-
-        return () => clearTimeout(timeout)
+        pendingTimeouts.add(timeout)
       }
     }
 
@@ -183,11 +182,12 @@ export function SmoothCursor({
       })
     }
 
-    window.addEventListener("mousemove", throttledMouseMove)
+    window.addEventListener("mousemove", throttledMouseMove, { passive: true })
 
     return () => {
       window.removeEventListener("mousemove", throttledMouseMove)
       if (rafId) cancelAnimationFrame(rafId)
+      pendingTimeouts.forEach(clearTimeout)
     }
   }, [cursorX, cursorY, rotation, scale])
 
@@ -195,16 +195,17 @@ export function SmoothCursor({
     return null
   }
 
+  // Position via transforms (x/y) on the outer element so moving the cursor
+  // never triggers layout; the inner element keeps the original centering,
+  // rotation and scale around its own center.
   return (
     <motion.div
       style={{
         position: "fixed",
-        left: cursorX,
-        top: cursorY,
-        translateX: "-50%",
-        translateY: "-50%",
-        rotate: rotation,
-        scale: scale,
+        left: 0,
+        top: 0,
+        x: cursorX,
+        y: cursorY,
         // Must sit above all overlays (dialog overlay/content use z-90/z-100)
         // or the cursor renders behind open modals.
         zIndex: 200,
@@ -216,7 +217,16 @@ export function SmoothCursor({
       transition={{ duration: 0.05 }}
       className="cursor-wrapper"
     >
-      {cursor || <DefaultCursorSVG />}
+      <motion.div
+        style={{
+          translateX: "-50%",
+          translateY: "-50%",
+          rotate: rotation,
+          scale: scale,
+        }}
+      >
+        {cursor || <DefaultCursorSVG />}
+      </motion.div>
     </motion.div>
   )
 }

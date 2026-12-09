@@ -80,8 +80,13 @@ const useMorphingText = ({
     }
   }, [setStyles, morphTime, cooldownTime])
 
+  // True once the cooldown styles have been applied, so idle frames during the
+  // cooldown don't rewrite identical styles every frame.
+  const cooldownAppliedRef = useRef(false)
+
   const doCooldown = useCallback(() => {
     morphRef.current = 0
+    if (cooldownAppliedRef.current) return
     const [current1, current2] = [text1Ref.current, text2Ref.current]
     if (current1 && current2) {
       current2.style.filter = "none"
@@ -92,23 +97,32 @@ const useMorphingText = ({
     if (containerRef.current) {
       containerRef.current.style.filter = "none"
     }
+    cooldownAppliedRef.current = true
   }, [containerRef])
 
   useEffect(() => {
+    // Only animate while in view; the loop is fully stopped otherwise.
+    if (!isInView) return
+
     let animationFrameId: number
+    // After a pause, re-anchor the clock so the time spent off-screen
+    // isn't applied as one giant frame.
+    let resumed = hasStartedRef.current
 
     const animate = () => {
       animationFrameId = requestAnimationFrame(animate)
 
-      // Only animate if in view
-      if (!isInView) return
-
       const newTime = new Date()
-      
+
       // Initialize start time on first visible frame
       if (!hasStartedRef.current) {
         hasStartedRef.current = true
         startTimeRef.current = newTime
+        timeRef.current = newTime
+        return
+      }
+      if (resumed) {
+        resumed = false
         timeRef.current = newTime
         return
       }
@@ -118,8 +132,10 @@ const useMorphingText = ({
 
       cooldownRef.current -= dt
 
-      if (cooldownRef.current <= 0) doMorph()
-      else doCooldown()
+      if (cooldownRef.current <= 0) {
+        cooldownAppliedRef.current = false
+        doMorph()
+      } else doCooldown()
     }
 
     animate()
@@ -205,12 +221,14 @@ export const MorphingText: React.FC<MorphingTextProps> = ({
   const containerRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
+    let fadeTimeout: ReturnType<typeof setTimeout> | undefined
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) {
-          setIsInView(true)
+        // Track visibility both ways so the morph loop pauses off-screen.
+        setIsInView(entry.isIntersecting)
+        if (entry.isIntersecting && fadeTimeout === undefined) {
           // Delay the fade-in animation
-          setTimeout(() => {
+          fadeTimeout = setTimeout(() => {
             setShowAnimation(true)
           }, animationDelay * 1000)
         }
@@ -222,7 +240,10 @@ export const MorphingText: React.FC<MorphingTextProps> = ({
       observer.observe(containerRef.current)
     }
 
-    return () => observer.disconnect()
+    return () => {
+      observer.disconnect()
+      if (fadeTimeout !== undefined) clearTimeout(fadeTimeout)
+    }
   }, [animationDelay])
 
   return (
