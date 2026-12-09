@@ -34,7 +34,9 @@ interface InteractiveGridPatternProps extends React.SVGProps<SVGSVGElement> {
 // Letters to embed in the grid, centered
 const LINE1 = "Daksh Shahani's"
 const LINE2 = "Portfolio"
-const DEFAULT_EMOJIS = ["👨💻", "🚀", "💻", "🏎", "🍵", "🎥", "📸"]
+// Each entry must be a single grapheme so it stays inside one square.
+// "Man technologist" is joined with a zero-width joiner (U+200D).
+const DEFAULT_EMOJIS = ["👨‍💻", "🚀", "💻", "🏎", "🍵", "🎥", "📸"]
 
 interface GridSquareProps {
   index: number
